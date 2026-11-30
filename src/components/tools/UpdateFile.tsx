@@ -1,5 +1,7 @@
+import { CopyObjectCommand } from '@aws-sdk/client-s3'
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import contentDisposition from 'content-disposition'
+import { create as contentDisposition } from 'content-disposition'
 import { transliterate } from 'transliteration'
 
 import configs from '@lib/config'
@@ -30,54 +32,52 @@ const UpdateFile = async ({
       throw new Error('Unauthorized')
     }
 
-    const body = UpdateFileInfo.safeParse({
+    const { fileId, fileName, type } = UpdateFileInfo.parse({
       fileId: formData.get('fileId'),
       fileName: formData.get('fileName'),
       type: formData.get('type')
     })
-    if (!body.success) {
-      return 'Invalid file parameters'
-    }
-
-    const { fileId, fileName, type } = body.data
 
     const info = await getFileNameById(fileId)
     if (!info) {
-      return `File not found`
+      return
     }
 
     if (fileName === currentName && type === currentType) {
-      return 'No changes needed'
+      return
     }
 
     const updatedFile = await updateFile(fileId, type, fileName)
 
     if (updatedFile === null) {
-      return 'Failed to update file'
+      return
     }
 
     // To change the Content Disposition header on S3, we need to make a copy of the
     // object
     const s3key = updatedFile.filePath
     try {
-      await s3.copyObject({
-        CopySource: `${configs.AWS_S3_BUCKET_ID}/${s3key}`,
-        Bucket: configs.AWS_S3_BUCKET_ID,
-        Key: s3key,
-        ACL: 'private',
-        ContentType: updatedFile.mimeType,
-        ContentDisposition: contentDisposition(updatedFile.fileName, {
-          type: 'inline',
-          fallback: transliterate(updatedFile.fileName)
-        }),
-        MetadataDirective: 'REPLACE'
-      })
-    } catch (e) {
+      await s3.send(
+        new CopyObjectCommand({
+          CopySource: `${configs.AWS_S3_BUCKET_ID}/${s3key}`,
+          Bucket: configs.AWS_S3_BUCKET_ID,
+          Key: s3key,
+          ACL: 'private',
+          ContentType: updatedFile.mimeType,
+          ContentDisposition: contentDisposition(updatedFile.fileName, {
+            type: 'inline',
+            fallback: transliterate(updatedFile.fileName)
+          }),
+          MetadataDirective: 'REPLACE'
+        })
+      )
+    } catch {
       // s3 failed! revert!
       await updateFile(fileId, type, currentName)
-      return 'Failed to rename in S3 '
+      return
     }
 
+    revalidatePath('/', 'layout')
     redirect(urlForCourse(info.courseId, info.courseName))
   }
 
@@ -92,7 +92,7 @@ const UpdateFile = async ({
       <div className="flex flex-col gap-2">
         <h3
           id="updateFileTitle"
-          className="font-serif text-xl font-bold leading-tight"
+          className="font-serif text-xl leading-tight font-bold"
         >
           Manage file
         </h3>
@@ -110,7 +110,7 @@ const UpdateFile = async ({
           <select
             id="type"
             name="type"
-            className="my-2 box-border w-full bg-transparent p-3 shadow-lg ring ring-inset ring-gray-800 focus:ring-gray-400 lg:w-1/2"
+            className="my-2 box-border w-full bg-transparent p-3 shadow-lg ring-3 ring-gray-800 ring-inset focus:ring-gray-400 lg:w-1/2"
             defaultValue={currentType}
           >
             <option value="exam">Exam</option>

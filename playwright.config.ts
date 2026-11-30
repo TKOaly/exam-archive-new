@@ -1,13 +1,15 @@
 import type { PlaywrightTestConfig } from '@playwright/test'
 import { devices } from '@playwright/test'
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT) : 9010
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 9010
 
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 const config: PlaywrightTestConfig = {
   testDir: './src/tests',
+  snapshotPathTemplate:
+    '{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-projectName}{ext}',
   /* Maximum time one test can run for. */
   timeout: 30 * 1000,
   expect: {
@@ -31,10 +33,10 @@ const config: PlaywrightTestConfig = {
     : [['html', { outputFolder: 'test-results/test-report' }]],
   shard: {
     current: process.env.PLAYWRIGHT_SHARD
-      ? parseInt(process.env.PLAYWRIGHT_SHARD as string)
+      ? parseInt(process.env.PLAYWRIGHT_SHARD as string, 10)
       : 1,
     total: process.env.PLAYWRIGHT_TOTAL_SHARDS
-      ? parseInt(process.env.PLAYWRIGHT_TOTAL_SHARDS as string)
+      ? parseInt(process.env.PLAYWRIGHT_TOTAL_SHARDS as string, 10)
       : 1
   },
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
@@ -51,8 +53,10 @@ const config: PlaywrightTestConfig = {
   },
   /* Configure projects for major browsers */
   projects: [
+    { name: 'setup', testMatch: /.*\.setup\.ts/ },
     {
       name: 'Desktop Chromium',
+      dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome']
       }
@@ -60,12 +64,14 @@ const config: PlaywrightTestConfig = {
 
     {
       name: 'Desktop Firefox',
+      dependencies: ['setup'],
       use: {
         ...devices['Desktop Firefox']
       }
     },
     {
       name: 'Mobile Chrome',
+      dependencies: ['setup'],
       use: {
         ...devices['Pixel 5']
       }

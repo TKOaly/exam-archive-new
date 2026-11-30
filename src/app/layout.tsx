@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 import { redirect } from 'next/navigation'
 import { Anybody, Josefin_Sans } from 'next/font/google'
 
@@ -6,9 +6,8 @@ import { validateRights } from '@services/tkoUserService'
 
 import Header from '@components/Header'
 import Footer from '@components/Footer'
-import Providers from './Providers'
 
-import '@styles/main.scss'
+import '@styles/main.css'
 
 export const metadata = {
   title: 'Tärpistö - TKO-äly ry',
@@ -45,14 +44,12 @@ const RootLayout = async ({
       lang="en"
       className={`${anybody.variable} ${josefinSans.variable} bg-gray-800`}
     >
-      <Providers>
-        <body className="layout-container bg-yellow-500">
-          <Header />
-          {modal}
-          {children}
-          <Footer />
-        </body>
-      </Providers>
+      <body className="layout-container bg-yellow-500">
+        <Header />
+        {modal}
+        {children}
+        <Footer />
+      </body>
     </html>
   )
 }

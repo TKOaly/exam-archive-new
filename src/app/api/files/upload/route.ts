@@ -1,13 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { PutObjectCommand, PutObjectCommandInput } from '@aws-sdk/client-s3'
-import contentDisposition from 'content-disposition'
-import { randomUUID as uuidv4 } from 'crypto'
+import { type NextRequest, NextResponse } from 'next/server'
+import {
+  PutObjectCommand,
+  type PutObjectCommandInput
+} from '@aws-sdk/client-s3'
+import { create as contentDisposition } from 'content-disposition'
+import { randomUUID as uuidv4 } from 'node:crypto'
 import { transliterate } from 'transliteration'
+import { z } from 'zod'
 
 import { getCourseInfo, createFile } from '@services/archive'
 import { validateRights } from '@services/tkoUserService'
 import s3 from '@services/s3'
 import configs from '@lib/config'
+import { isAllowedMimeType } from '@lib/files'
+import { UploadFilesForm } from '@lib/types'
 
 export const POST = async (req: NextRequest) => {
   try {
@@ -22,8 +28,17 @@ export const POST = async (req: NextRequest) => {
     }
 
     const body = await req.formData()
-    const type = body.get('type') as string
-    const courseId = parseInt(body.get('courseId') as string, 10)
+    const form = UploadFilesForm.safeParse({
+      type: body.get('type'),
+      courseId: body.get('courseId')
+    })
+    if (!form.success) {
+      return NextResponse.json(
+        { error: z.prettifyError(form.error) },
+        { status: 400 }
+      )
+    }
+    const { type, courseId } = form.data
 
     const course = await getCourseInfo(courseId)
     if (course === null) {
@@ -35,20 +50,14 @@ export const POST = async (req: NextRequest) => {
       )
     }
 
-    const files = [...body.values()]
-      .filter(entry => entry instanceof File)
-      .map(entry => entry as File)
+    const files = [...body.values()].filter(entry => entry instanceof File)
 
     const uploadedFiles = await Promise.all(
       files.map(async file => {
-        const originalFilename = file.name as string
-        const contentType = file.type as string
+        const originalFilename = file.name
+        const contentType = file.type
 
-        if (
-          !contentType.startsWith('image/') &&
-          contentType !== 'application/pdf' &&
-          contentType !== 'text/plain'
-        ) {
+        if (!isAllowedMimeType(contentType)) {
           return null
         }
 
@@ -80,9 +89,6 @@ export const POST = async (req: NextRequest) => {
 
     return NextResponse.json(uploadedFiles.filter(file => file))
   } catch (e) {
-    if ((e as Error).message === 'NEXT_NOT_FOUND') {
-      return NextResponse.json({ error: '404 Not found' }, { status: 400 })
-    }
     console.error('Error while uploading exam', e)
     return NextResponse.json(
       { error: '500 Internal Server Error' },

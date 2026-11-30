@@ -1,4 +1,4 @@
-import { Page, Locator } from '@playwright/test'
+import type { Page, Locator } from '@playwright/test'
 import {
   urlForCourse,
   urlForCourseListing,
@@ -12,7 +12,7 @@ export class FileList {
 
   constructor(public readonly page: Page) {
     this.fileInput = this.page.locator('input[type=file]')
-    this.uploadButton = this.page.getByRole('button', { name: 'Upload' })
+    this.uploadButton = this.page.getByRole('button', { name: 'Upload files' })
   }
 
   async goto(courseId: number, courseName: string) {
@@ -27,6 +27,7 @@ export class FileList {
     await this.page.goto(urlForCourseListing())
     const courseName = (await this.page
       .locator(`[data-course-id="${courseId}"]`)
+      .first()
       .getAttribute('data-course-name')) as string
     await this.page.goto(urlForFileUpload(courseId, courseName))
   }
@@ -35,14 +36,15 @@ export class FileList {
     await this.page.goto(urlForCourseListing())
     const courseId = (await this.page
       .locator(`[data-course-name="${courseName}"]`)
+      .first()
       .getAttribute('data-course-id')) as string
-    await this.page.goto(urlForFileUpload(parseInt(courseId), courseName))
+    await this.page.goto(urlForFileUpload(parseInt(courseId, 10), courseName))
   }
 
   async openUploadModal() {
     const link = await this.page.getByRole('link', { name: 'upload' })
     await link.click()
-    await this.page.waitForURL(new RegExp('upload'))
+    await this.page.waitForURL(/upload/)
   }
 
   async gotoFileManagement(fileId: number, fileName: string) {
@@ -54,14 +56,14 @@ export class FileList {
     const fileName = (await row.getAttribute('data-file-name')) as string
     const link = await row.getByTitle(`Manage "${fileName}"`)
     await link.click()
-    await this.page.waitForURL(new RegExp('manage'))
+    await this.page.waitForURL(/manage/)
   }
 
   async openFileManagementModalByName(fileName: string) {
     const row = await this.getFileItemRowByName(fileName)
     const link = await row.getByTitle(`Manage "${fileName}"`)
     await link.click()
-    await this.page.waitForURL(new RegExp('manage'))
+    await this.page.waitForURL(/manage/)
   }
 
   async uploadFile(fileName: string) {
@@ -85,14 +87,14 @@ export class FileList {
     const locator = type
       ? this.page.getByLabel(this.getLabelByType(type))
       : this.page.getByLabel('Exams')
-    return await locator.locator(`div[data-file-id="${fileId}"]`)
+    return await locator.locator(`tr[data-file-id="${fileId}"]`)
   }
 
   async getFileItemRowByName(fileName: string, type?: string) {
     const locator = type
       ? this.page.getByLabel(this.getLabelByType(type))
       : this.page.getByLabel('Exams')
-    return await locator.locator(`div[data-file-name="${fileName}"]`)
+    return await locator.locator(`tr[data-file-name="${fileName}"]`)
   }
 
   private async getFileRenameInputById(fileId: number) {

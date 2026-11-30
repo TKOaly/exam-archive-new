@@ -1,16 +1,14 @@
-import { z } from 'zod'
+import { parseBody } from '@lib/api'
+import { CourseIdBody, CourseName } from '@lib/types'
 import {
   getCourseInfo,
   renameCourse,
   findCourseByName
 } from '@services/archive'
 import { validateRights } from '@services/tkoUserService'
-import { NextRequest, NextResponse } from 'next/server'
+import { type NextRequest, NextResponse } from 'next/server'
 
-const RenameCourseBody = z.object({
-  courseId: z.number(),
-  name: z.string().min(1)
-})
+const RenameCourseBody = CourseIdBody.extend({ name: CourseName })
 
 export const POST = async (req: NextRequest) => {
   try {
@@ -24,9 +22,11 @@ export const POST = async (req: NextRequest) => {
       )
     }
 
-    const body = await req.json()
-
-    const { courseId, name } = RenameCourseBody.parse(body)
+    const parsed = await parseBody(req, RenameCourseBody)
+    if ('error' in parsed) {
+      return parsed.error
+    }
+    const { courseId, name } = parsed.data
 
     const course = await getCourseInfo(courseId)
     if (!course) {
@@ -38,16 +38,7 @@ export const POST = async (req: NextRequest) => {
       )
     }
 
-    if (!name) {
-      return NextResponse.json(
-        { error: `name missing` },
-        {
-          status: 400
-        }
-      )
-    }
-
-    const existingCourse = await findCourseByName(name.trim())
+    const existingCourse = await findCourseByName(name)
 
     if (existingCourse) {
       return NextResponse.json(
@@ -61,9 +52,6 @@ export const POST = async (req: NextRequest) => {
     await renameCourse(course.id, name)
     return NextResponse.json({ ok: true })
   } catch (e) {
-    if ((e as Error).message === 'NEXT_NOT_FOUND') {
-      return NextResponse.json({ error: '404 Not found' }, { status: 400 })
-    }
     console.error('Error while renaming course', e)
     return NextResponse.json(
       { error: '500 Internal Server Error' },

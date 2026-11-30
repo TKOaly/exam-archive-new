@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './fixtures'
-import { CourseListItem, FileListItem } from '../lib/types'
+import type { CourseListItem, FileListItem } from '../lib/types'
 import { urlForCourse, urlForCourseListing } from '../lib/courses'
 
 test.describe('courseList looks right', () => {
@@ -78,11 +78,7 @@ test.describe('courseList looks right', () => {
     await expect(heading).toBeVisible()
   })
 
-  test('courselisting headers are correct', async ({
-    courseList,
-    page,
-    isMobile
-  }) => {
+  test('courselisting headers are correct', async ({ courseList, page }) => {
     await courseList.goto()
 
     const headers = page.getByRole('row', {
@@ -91,7 +87,7 @@ test.describe('courseList looks right', () => {
     await expect(headers).toBeVisible()
   })
 
-  test('courselisting row is correct', async ({ courseList, page, isMobile }, {
+  test('courselisting row is correct', async ({ courseList, page }, {
     workerIndex
   }) => {
     await courseList.goto()
@@ -117,7 +113,7 @@ test.describe('courseList looks right', () => {
     await expect(manageIcon).toBeVisible()
 
     await expect(lastModified).toHaveText(
-      `${new Date().toISOString().split('T')[0]}`
+      Temporal.Now.plainDateISO('Europe/Helsinki').toString()
     )
 
     const courseId = (await page.getAttribute(
@@ -128,14 +124,14 @@ test.describe('courseList looks right', () => {
     await expect(name).toHaveAttribute(
       'href',
       `${urlForCourse(
-        parseInt(courseId),
+        parseInt(courseId, 10),
         `Introduction to testing -${workerIndex}-`
       )}`
     )
     await expect(manage).toHaveAttribute(
       'href',
       `${urlForCourse(
-        parseInt(courseId),
+        parseInt(courseId, 10),
         `Introduction to testing -${workerIndex}-`
       )}/manage`
     )
@@ -193,13 +189,6 @@ test.describe('courseList looks right', () => {
     await expect(redirectHeading).toBeVisible()
   })
 })
-
-// test('FileLIst screenshot testing', async ({ page }) => {
-//   await page.goto('/')
-//   await expect(page).toHaveScreenshot({
-//     fullPage: true
-//   })
-// })
 
 test.describe('courselisting functions works', () => {
   test.beforeEach(async ({ request }, { testId }) => {
@@ -317,7 +306,7 @@ test.describe('courselisting functions works', () => {
     // await expect(success).toBeVisible()
   })
 
-  test('rename course via modal works', async ({ page, courseList, fileList }, {
+  test('rename course via modal works', async ({ page, courseList }, {
     testId
   }) => {
     await courseList.gotoCourseManagementModalByName(
@@ -358,9 +347,7 @@ test.describe('courselisting functions works', () => {
     // await expect(success).toBeVisible()
   })
 
-  test('rename course works', async ({ page, courseList, fileList }, {
-    testId
-  }) => {
+  test('rename course works', async ({ page, courseList }, { testId }) => {
     await courseList.gotoCourseManagementByName(
       `Introduction to testing ${testId}`
     )

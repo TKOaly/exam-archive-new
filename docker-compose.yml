@@ -1,27 +1,20 @@
-version: '3.9'
-
 services:
   s3:
     build:
       context: ./docker
-      dockerfile: minio.Dockerfile
+      dockerfile: garage.Dockerfile
     healthcheck:
-      test: mc admin info local
+      test: test -f /tmp/ready
       interval: 5s
       timeout: 5s
       retries: 5
-    environment:
-      INITIAL_BUCKETS: 'local/tarpisto-local'
-      MINIO_ROOT_USER: tarpisto
-      MINIO_ROOT_PASSWORD: tarpisto
     volumes:
-      - tarpisto-minio-data:/data
+      - tarpisto-garage-data:/data
     ports:
       - 127.0.0.1::9001 # S3
-      - 127.0.0.1::9002 # Console
 
   db:
-    image: postgres:16.1-alpine
+    image: postgres:16.16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
     ports:
       - '127.0.0.1::5432'
     healthcheck:
@@ -37,6 +30,28 @@ services:
     volumes:
       - tarpisto-pg-data:/data/pgdata
 
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:7.0.2@sha256:95966a61e512c003daa3c884623665c2bbf04f46f85ce97d7ee659384d804202
+    ports:
+      - 127.0.0.1::8080
+    environment:
+      JSON_CONFIG: '{"interactiveLogin":true,"loginPagePath":"/login.html"}'
+    volumes:
+      - ./docker/oidc-login.html:/login.html:ro
+
+  playwright:
+    image: tarpisto-playwright:${PLAYWRIGHT_VERSION:-}
+    build:
+      context: ./docker
+      dockerfile: playwright.Dockerfile
+      args:
+        PLAYWRIGHT_VERSION: ${PLAYWRIGHT_VERSION:-}
+    profiles: [test]
+    init: true
+    shm_size: 1gb
+    ports:
+      - 127.0.0.1::3000
+
 volumes:
   tarpisto-pg-data:
-  tarpisto-minio-data:
+  tarpisto-garage-data:

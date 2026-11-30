@@ -1,12 +1,18 @@
-import { PutObjectCommand, PutObjectCommandInput } from '@aws-sdk/client-s3'
-import contentDisposition from 'content-disposition'
-import { randomUUID as uuidv4 } from 'crypto'
+import {
+  PutObjectCommand,
+  type PutObjectCommandInput
+} from '@aws-sdk/client-s3'
+import { create as contentDisposition } from 'content-disposition'
+import { randomUUID as uuidv4 } from 'node:crypto'
 import { transliterate } from 'transliteration'
 
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
 import configs from '@lib/config'
 import { urlForCourse } from '@lib/courses'
+import { isAllowedMimeType } from '@lib/files'
+import { UploadFilesForm } from '@lib/types'
 import { getCourseInfo, createFile } from '@services/archive'
 import s3 from '@services/s3'
 import { validateRights } from '@services/tkoUserService'
@@ -24,28 +30,26 @@ const UploadFiles = async ({ courseId }: UploadFileProps) => {
     if (!isRights) {
       throw new Error('Unauthorized')
     }
-    const type = formData.get('type') as string
-    const courseId = parseInt(formData.get('courseId') as string, 10) // TODO: make better type check
+    const { type, courseId } = UploadFilesForm.parse({
+      type: formData.get('type'),
+      courseId: formData.get('courseId')
+    })
 
     const course = await getCourseInfo(courseId)
     if (course === null) {
-      return 'Cannot upload a file to a course that does not exist.'
+      return
     }
 
     const files = [...formData.values()]
       .filter(entry => entry instanceof File)
       .map(entry => entry as File)
 
-    const uploadedFiles = await Promise.all(
+    await Promise.all(
       files.map(async file => {
         const originalFilename = file.name as string
         const contentType = file.type as string
 
-        if (
-          !contentType.startsWith('image/') &&
-          contentType !== 'application/pdf' &&
-          contentType !== 'text/plain'
-        ) {
+        if (!isAllowedMimeType(contentType)) {
           return null
         }
 
@@ -75,6 +79,7 @@ const UploadFiles = async ({ courseId }: UploadFileProps) => {
         return createdFile
       })
     )
+    revalidatePath('/', 'layout')
     redirect(urlForCourse(course.id, course.name))
   }
 
@@ -88,7 +93,7 @@ const UploadFiles = async ({ courseId }: UploadFileProps) => {
       <div className="flex flex-col gap-2">
         <h3
           id="uploadFilesTitle"
-          className="font-serif text-xl font-bold leading-tight"
+          className="font-serif text-xl leading-tight font-bold"
         >
           Upload a new file here
         </h3>
@@ -97,7 +102,7 @@ const UploadFiles = async ({ courseId }: UploadFileProps) => {
           <select
             id="type"
             name="type"
-            className="my-2 box-border w-full p-3 shadow-lg ring ring-inset ring-gray-800 focus:ring-gray-400 lg:w-1/2"
+            className="my-2 box-border w-full p-3 shadow-lg ring-3 ring-gray-800 ring-inset focus:ring-gray-400 lg:w-1/2"
           >
             <option value="exam">Exam</option>
             <option value="notes">Lecture notes</option>
@@ -112,7 +117,7 @@ const UploadFiles = async ({ courseId }: UploadFileProps) => {
           aria-label="Select files to upload"
           title="Select files to upload"
           multiple
-          className="my-2 box-border file:box-border file:cursor-pointer file:border-0 file:bg-transparent file:p-3 file:font-serif file:lowercase file:text-gray-800 file:shadow-lg file:ring file:ring-inset file:ring-gray-800 hover:file:bg-gray-600 hover:file:text-white focus:file:ring-gray-400"
+          className="my-2 box-border file:box-border file:cursor-pointer file:border-0 file:bg-transparent file:p-3 file:font-serif file:text-gray-800 file:lowercase file:shadow-lg file:ring-3 file:ring-gray-800 file:ring-inset file:hover:bg-gray-600 file:hover:text-white file:focus:ring-gray-400"
         />
         <input hidden name="courseId" defaultValue={courseId} />
         <Button

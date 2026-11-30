@@ -1,5 +1,3 @@
-import classnames from 'classnames'
-
 interface FlashMessage {
   msg: string
   type: string
@@ -8,16 +6,13 @@ interface FlashMessage {
 const FlashMessage = ({ flash }: { flash: FlashMessage }) => {
   const type = flash.type || 'info'
   return (
-    <div
-      role="alert"
-      className={classnames('flash-message', `flash-message--${type}`)}
-    >
+    <div role="alert" className={`flash-message flash-message--${type}`}>
       {flash.msg}
     </div>
   )
 }
 
 const FlashContainer = ({ flash }: { flash: FlashMessage }) =>
-  flash && flash.msg ? <FlashMessage flash={flash} /> : null
+  flash?.msg ? <FlashMessage flash={flash} /> : null
 
 export default FlashContainer

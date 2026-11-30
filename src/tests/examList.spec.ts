@@ -1,8 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './fixtures'
-import { CourseListItem, FileListItem } from '../lib/types'
+import type { CourseListItem, FileListItem } from '../lib/types'
 import { urlForCourse } from '../lib/courses'
-import { setAuthentication, getToken } from './utils'
 
 test.describe('FileList looks right', () => {
   let courses: CourseListItem[] = []
@@ -267,16 +266,13 @@ test.describe('FileList looks right', () => {
     await expect(lastModified).toBeVisible()
     await expect(manageButton).toBeVisible()
 
-    await expect(documentIcon).toHaveAttribute(
-      'src',
-      new RegExp('icon-document')
-    )
+    await expect(documentIcon).toHaveAttribute('src', /icon-document/)
     await expect(name).toHaveAttribute(
       'href',
       `/files/${documentExamId}/exam-document-${workerIndex}.txt`
     )
     await expect(lastModified).toHaveText(
-      `${new Date().toISOString().split('T')[0]}`
+      Temporal.Now.plainDateISO('Europe/Helsinki').toString()
     )
 
     const pdfRow = await fileList.getFileItemRowByName(
@@ -285,7 +281,7 @@ test.describe('FileList looks right', () => {
     const pdfIcon = pdfRow.locator('img').nth(0)
 
     await expect(pdfRow).toBeVisible()
-    await expect(pdfIcon).toHaveAttribute('src', new RegExp('icon-pdf'))
+    await expect(pdfIcon).toHaveAttribute('src', /icon-pdf/)
 
     const imageRow = await fileList.getFileItemRowByName(
       `exam-image-${workerIndex}.png`
@@ -293,7 +289,7 @@ test.describe('FileList looks right', () => {
     const imageIcon = imageRow.locator('img').nth(0)
 
     await expect(imageRow).toBeVisible()
-    await expect(imageIcon).toHaveAttribute('src', new RegExp('icon-photo'))
+    await expect(imageIcon).toHaveAttribute('src', /icon-photo/)
   })
 
   test('manage file button is not shown if no rights', async ({
@@ -311,16 +307,16 @@ test.describe('FileList looks right', () => {
 
     const exam = await kayttajaPage
       .getByLabel('Exams')
-      .locator(`div[data-file-name="exam-pdf-${workerIndex}.pdf"]`)
+      .locator(`tr[data-file-name="exam-pdf-${workerIndex}.pdf"]`)
     const notes = await kayttajaPage
       .getByLabel('Lecture notes')
-      .locator(`div[data-file-name="notes-pdf-${workerIndex}.pdf"]`)
+      .locator(`tr[data-file-name="notes-pdf-${workerIndex}.pdf"]`)
     const exercise = await kayttajaPage
       .getByLabel('Exercises')
-      .locator(`div[data-file-name="exercise-pdf-${workerIndex}.pdf"]`)
+      .locator(`tr[data-file-name="exercise-pdf-${workerIndex}.pdf"]`)
     const other = await kayttajaPage
       .getByLabel('Others')
-      .locator(`div[data-file-name="other-pdf-${workerIndex}.pdf"]`)
+      .locator(`tr[data-file-name="other-pdf-${workerIndex}.pdf"]`)
 
     const examManage = exam.getByRole('link', { name: 'manage' })
     const notesManage = notes.getByRole('link', { name: 'manage' })
@@ -357,7 +353,7 @@ test.describe('FileList looks right', () => {
 
     await page.waitForURL(
       urlForCourse(
-        parseInt(courseId),
+        parseInt(courseId, 10),
         `Introduction to testing -${workerIndex}-`
       )
     )
@@ -377,7 +373,7 @@ test.describe('FileList looks right', () => {
     )
     const examId = (await row.getAttribute('data-file-id')) as string
     await fileList.gotoFileManagement(
-      parseInt(examId),
+      parseInt(examId, 10),
       `exam-document-${workerIndex}.txt`
     )
 
@@ -393,7 +389,7 @@ test.describe('FileList looks right', () => {
 
     await backButton.click()
 
-    await page.waitForURL(new RegExp('^(?!\b.*manage.*\b).*$'))
+    await page.waitForURL(/^(?!.*manage).*$/)
 
     const redirectHeading = page.getByRole('heading', {
       name: `Introduction to testing -${workerIndex}-`
@@ -402,15 +398,36 @@ test.describe('FileList looks right', () => {
   })
 })
 
-// test('FileLIst screenshot testing', async ({ page }) => {
-//   await page.goto('/archive/3-advanced-course-in-machine-learning')
-//   await expect(page).toHaveScreenshot({
-//     fullPage: true
-//   })
-// })
+test('course page screenshot', async ({ page, request }, { testId }) => {
+  const courseRes = await request.post('/api/courses/create', {
+    data: { courseName: `Screenshot course ${testId}` }
+  })
+  const course: CourseListItem = await courseRes.json()
+  await request.post('/api/files/upload', {
+    multipart: {
+      courseId: course.id,
+      type: 'exam',
+      pdf: {
+        name: 'screenshot-exam.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('This is a test.')
+      }
+    }
+  })
+
+  await page.goto(urlForCourse(course.id, course.name))
+  await expect(page).toHaveScreenshot({
+    fullPage: true,
+    mask: [page.getByTestId('upload-date-time')]
+  })
+
+  await request.post('/api/courses/delete', {
+    data: { courseId: course.id }
+  })
+})
 
 test.describe('FileListing functions right', () => {
-  test.beforeEach(async ({ request, context }, { testId }) => {
+  test.beforeEach(async ({ request }, { testId }) => {
     const introRes = await request.post('/api/courses/create', {
       data: { courseName: `Introduction to testing ${testId}` }
     })
@@ -429,7 +446,7 @@ test.describe('FileListing functions right', () => {
     })
   })
 
-  test.afterEach(async ({ request, context }, { testId }) => {
+  test.afterEach(async ({ request }, { testId }) => {
     const files: FileListItem[] = await (await request.get('/api/files')).json()
     await Promise.all(
       files
@@ -489,14 +506,14 @@ test.describe('FileListing functions right', () => {
       buffer: Buffer.from('Test file.')
     })
 
-    const uploadButton = page.getByRole('button', { name: 'Upload' })
+    const uploadButton = page.getByRole('button', { name: 'Upload files' })
     await expect(uploadButton).toBeVisible()
     await uploadButton.click()
 
     await test.slow() // add timeout for making sure file is uploaded
 
     await page.waitForURL(
-      urlForCourse(parseInt(courseId), `Introduction to testing ${testId}`)
+      urlForCourse(parseInt(courseId, 10), `Introduction to testing ${testId}`)
     )
 
     const row = await fileList.getFileItemRowByName(filename, 'exam')
@@ -540,14 +557,14 @@ test.describe('FileListing functions right', () => {
       buffer: Buffer.from('Test file.')
     })
 
-    const uploadButton = page.getByRole('button', { name: 'Upload' })
+    const uploadButton = page.getByRole('button', { name: 'Upload files' })
     await expect(uploadButton).toBeVisible()
     await uploadButton.click()
 
     await test.slow() // add timeout for making sure file is uploaded
 
     await page.waitForURL(
-      urlForCourse(parseInt(courseId), `Introduction to testing ${testId}`)
+      urlForCourse(parseInt(courseId, 10), `Introduction to testing ${testId}`)
     )
 
     const row = await fileList.getFileItemRowByName(filename, 'notes')
@@ -591,14 +608,14 @@ test.describe('FileListing functions right', () => {
       buffer: Buffer.from('Test file.')
     })
 
-    const uploadButton = page.getByRole('button', { name: 'Upload' })
+    const uploadButton = page.getByRole('button', { name: 'Upload files' })
     await expect(uploadButton).toBeVisible()
     await uploadButton.click()
 
     await test.slow() // add timeout for making sure file is uploaded
 
     await page.waitForURL(
-      urlForCourse(parseInt(courseId), `Introduction to testing ${testId}`)
+      urlForCourse(parseInt(courseId, 10), `Introduction to testing ${testId}`)
     )
 
     const row = await fileList.getFileItemRowByName(filename, 'exercise')
@@ -642,14 +659,14 @@ test.describe('FileListing functions right', () => {
       buffer: Buffer.from('Test file.')
     })
 
-    const uploadButton = page.getByRole('button', { name: 'Upload' })
+    const uploadButton = page.getByRole('button', { name: 'Upload files' })
     await expect(uploadButton).toBeVisible()
     await uploadButton.click()
 
     await test.slow() // add timeout for making sure file is uploaded
 
     await page.waitForURL(
-      urlForCourse(parseInt(courseId), `Introduction to testing ${testId}`)
+      urlForCourse(parseInt(courseId, 10), `Introduction to testing ${testId}`)
     )
 
     const row = await fileList.getFileItemRowByName(filename, 'other')
@@ -663,9 +680,7 @@ test.describe('FileListing functions right', () => {
     // await expect(success).toBeVisible()
   })
 
-  test('upload new file works', async ({ page, courseList, fileList }, {
-    testId
-  }) => {
+  test('upload new file works', async ({ page, fileList }, { testId }) => {
     await fileList.gotoUploadByName(`Introduction to testing ${testId}`)
 
     const typeInput = page.locator("select[name='type']")
@@ -685,7 +700,7 @@ test.describe('FileListing functions right', () => {
       buffer: Buffer.from('Test file.')
     })
 
-    const uploadButton = page.getByRole('button', { name: 'Upload' })
+    const uploadButton = page.getByRole('button', { name: 'Upload files' })
     await expect(uploadButton).toBeVisible()
     await uploadButton.click()
 
@@ -699,9 +714,7 @@ test.describe('FileListing functions right', () => {
     // await expect(success).toBeVisible()
   })
 
-  test('upload multiple file works', async ({ page, courseList, fileList }, {
-    testId
-  }) => {
+  test('upload multiple file works', async ({ page, fileList }, { testId }) => {
     await fileList.gotoUploadByName(`Introduction to testing ${testId}`)
 
     const typeInput = page.locator("select[name='type']")
@@ -726,7 +739,7 @@ test.describe('FileListing functions right', () => {
       }
     ])
 
-    const uploadButton = page.getByRole('button', { name: 'Upload' })
+    const uploadButton = page.getByRole('button', { name: 'Upload files' })
     await expect(uploadButton).toBeVisible()
     await uploadButton.click()
 
@@ -784,7 +797,7 @@ test.describe('FileListing functions right', () => {
     await renameInput.fill(newFilename)
     await saveButton.click()
 
-    await page.waitForURL(new RegExp('^(?!\b.*manage.*\b).*$'))
+    await page.waitForURL(/^(?!.*manage).*$/)
 
     const newRow = await fileList.getFileItemRowByName(newFilename, 'exam')
     const name = newRow.getByText(newFilename, { exact: true })
@@ -823,7 +836,7 @@ test.describe('FileListing functions right', () => {
     await typeInput.selectOption({ label: 'Lecture notes' })
     await saveButton.click()
 
-    await page.waitForURL(new RegExp('^(?!\b.*manage.*\b).*$'))
+    await page.waitForURL(/^(?!.*manage).*$/)
 
     const newRow = await fileList.getFileItemRowByName(
       `existing-${testId}.pdf`,
@@ -868,7 +881,7 @@ test.describe('FileListing functions right', () => {
     await typeInput.selectOption({ label: 'Lecture notes' })
     await saveButton.click()
 
-    await page.waitForURL(new RegExp('^(?!\b.*manage.*\b).*$'))
+    await page.waitForURL(/^(?!.*manage).*$/)
 
     const newRow = await fileList.getFileItemRowByName(newFilename, 'notes')
     const name = newRow.getByText(newFilename, { exact: true })
@@ -894,7 +907,7 @@ test.describe('FileListing functions right', () => {
 
     const fileId = (await row.getAttribute('data-file-id')) as string
     await fileList.gotoFileManagement(
-      parseInt(fileId),
+      parseInt(fileId, 10),
       `existing-${testId}.pdf`
     )
 
@@ -943,7 +956,7 @@ test.describe('FileListing functions right', () => {
 
     await deleteButton.click()
 
-    await page.waitForURL(new RegExp('^(?!\b.*manage.*\b).*$'))
+    await page.waitForURL(/^(?!.*manage).*$/)
 
     const newRow = await fileList.getFileItemRowByName(
       `existing-${testId}.pdf`,
@@ -968,7 +981,7 @@ test.describe('FileListing functions right', () => {
 
     const examId = (await row.getAttribute('data-file-id')) as string
     await fileList.gotoFileManagement(
-      parseInt(examId),
+      parseInt(examId, 10),
       `existing-${testId}.pdf`
     )
 

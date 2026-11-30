@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { urlForCourse } from './courses'
 import { fileDownloadUrl } from './files'
-import { DefaultUser } from 'next-auth'
 
 export type CourseId = number
 
@@ -68,32 +67,6 @@ export enum UserMembership {
 
 export type UserRights = { [right in AccessRight]: boolean }
 
-export interface TarpistoUser extends DefaultUser {
-  role: UserRole
-  membership: UserMembership
-  rights: { [right in AccessRight]: boolean }
-}
-
-declare module 'next-auth' {
-  interface Session {
-    user?: User
-  }
-
-  interface User {
-    role: UserRole
-    membership: UserMembership
-    rights: { [right in AccessRight]: boolean }
-  }
-}
-
-declare module 'next-auth/jwt' {
-  interface JWT {
-    role: UserRole
-    membership: UserMembership
-    rights: { [right in AccessRight]: boolean }
-  }
-}
-
 export const FileLI = z
   .object({
     id: z.number(),
@@ -102,7 +75,7 @@ export const FileLI = z
     file_name: z.string(),
     mime_type: z.string(),
     upload_date: z.date(),
-    file_path: z.string().uuid()
+    file_path: z.guid()
   })
   .transform(file => ({
     id: file.id,
@@ -132,19 +105,16 @@ export const CourseLI = z
   }))
 export type CourseLI = z.infer<typeof CourseLI>
 
+export const FileType = z.enum(['exam', 'notes', 'exercise', 'other'])
+
 export const CreateFile = z.object({
-  type: z.string().regex(/exam|notes|exercise|other/),
+  type: FileType,
   courseId: z.number(),
   fileName: z.string(),
   mimeType: z.string(),
   filePath: z.string()
 })
 export type CreateFile = z.infer<typeof CreateFile>
-
-export const CreateCourse = z.object({
-  name: z.string()
-})
-export type CreateCourse = z.infer<typeof CreateCourse>
 
 export const Count = z
   .object({
@@ -183,18 +153,36 @@ export const AdminS3Object = z
   }))
 export type AdminS3Object = z.infer<typeof AdminS3Object>
 
-export const CourseName = z.string().min(1)
+export const CourseName = z.string().trim().min(1)
 export type CourseName = z.infer<typeof CourseName>
 
-export const UpdateFileInfo = z
-  .object({
-    fileId: z.string().regex(/^\d+$/),
-    fileName: z.string().min(1),
-    type: z.string().regex(/exam|notes|exercise|other/)
-  })
-  .transform(obj => ({
-    fileId: parseInt(obj.fileId, 10),
-    fileName: obj.fileName,
-    type: obj.type
-  }))
+export const FileName = z.string().trim().min(1)
+
+const Id = z.number().int().positive()
+
+export const FileIdParams = z.object({ fileId: z.coerce.number().pipe(Id) })
+export const FileIdBody = z.object({ fileId: Id })
+
+export const UpdateFileInfo = FileIdParams.extend({
+  fileName: FileName,
+  type: FileType
+})
 export type UpdateFileInfo = z.infer<typeof UpdateFileInfo>
+
+export const CourseIdParams = z.object({ courseId: z.coerce.number().pipe(Id) })
+export const CourseIdBody = z.object({ courseId: Id })
+
+export const UploadFilesForm = CourseIdParams.extend({
+  type: FileType
+})
+
+export const RenameCourseInfo = CourseIdParams.extend({
+  courseName: CourseName
+})
+
+export const CourseSlugParams = z
+  .object({ slug: z.string().regex(/^[1-9]\d*-/) })
+  .transform(({ slug }) => {
+    const [id, ...rest] = slug.split('-')
+    return { id: Number(id), courseSlug: rest.join('-') }
+  })

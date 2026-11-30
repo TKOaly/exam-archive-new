@@ -1,16 +1,14 @@
-import { notFound } from 'next/navigation'
 import { dbPool } from '@lib/db'
 import {
-  Course,
-  CourseListItem,
-  CourseInfo,
-  CourseId,
-  FileId,
-  File,
+  type Course,
+  type CourseListItem,
+  type CourseInfo,
+  type CourseId,
+  type FileId,
+  type File,
   CourseLI,
   FileLI,
-  CreateFile,
-  CreateCourse,
+  type CreateFile,
   Count,
   FileInfo
 } from '@lib/types'
@@ -298,7 +296,7 @@ export const updateFile = async (
   return updatedFile
 }
 
-export const createCourse = async (course: CreateCourse) => {
+export const createCourse = async (name: string) => {
   const result = await dbPool.query(
     `
     INSERT INTO courses
@@ -308,7 +306,7 @@ export const createCourse = async (course: CreateCourse) => {
     RETURNING
       id, name, created_at AS last_modified
   `,
-    [course.name]
+    [name]
   )
   const createdCourse = CourseLI.parse(result.rows[0])
   return createdCourse

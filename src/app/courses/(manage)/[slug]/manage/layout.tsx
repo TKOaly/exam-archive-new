@@ -1,20 +1,17 @@
-import React from 'react'
-import { Metadata } from 'next'
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import Link from 'next/link'
 
-import { urlForCourse, parseSlug, verifyCourseSlug } from '@lib/courses'
+import { urlForCourse, verifyCourseSlug, parseCourseSlug } from '@lib/courses'
 import { getCourseInfo } from '@services/archive'
 
 import ListingNavigation from '@components/Navigation'
 
 export const generateMetadata = async ({
   params
-}: {
-  params: { slug: string }
-}): Promise<Metadata> => {
-  const { id } = parseSlug(params.slug)
+}: LayoutProps<'/courses/[slug]/manage'>): Promise<Metadata> => {
+  const { id } = parseCourseSlug(await params)
   const course = await getCourseInfo(id)
 
   if (!course) {
@@ -30,11 +27,8 @@ export const generateMetadata = async ({
 const Layout = async ({
   children,
   params
-}: {
-  children: React.ReactNode
-  params: { slug: string }
-}) => {
-  const { id, courseSlug } = parseSlug(params.slug)
+}: LayoutProps<'/courses/[slug]/manage'>) => {
+  const { id, courseSlug } = parseCourseSlug(await params)
   const course = await getCourseInfo(id)
 
   if (!course) {
@@ -52,7 +46,7 @@ const Layout = async ({
       >
         <Link
           href={`${urlForCourse(course.id, course.name)}/upload`}
-          className="box-border bg-transparent p-3 font-serif lowercase text-gray-800 shadow-lg ring ring-inset ring-gray-800 hover:bg-gray-600 hover:text-white focus:ring-gray-400"
+          className="box-border bg-transparent p-3 font-serif text-gray-800 lowercase shadow-lg ring-3 ring-gray-800 ring-inset hover:bg-gray-600 hover:text-white focus:ring-gray-400"
         >
           upload
         </Link>

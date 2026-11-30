@@ -1,17 +1,12 @@
-import { z } from 'zod'
+import { parseBody } from '@lib/api'
+import { CourseIdBody } from '@lib/types'
 import {
   deleteCourse,
   CourseNotFoundError,
   CannotDeleteError
 } from '@services/archive'
 import { validateRights } from '@services/tkoUserService'
-import { NextRequest, NextResponse } from 'next/server'
-
-const DeleteCourseBody = z
-  .object({
-    courseId: z.number()
-  })
-  .transform(courseId => courseId.courseId)
+import { type NextRequest, NextResponse } from 'next/server'
 
 export const POST = async (req: NextRequest) => {
   try {
@@ -25,16 +20,15 @@ export const POST = async (req: NextRequest) => {
       )
     }
 
-    const body = await req.json()
-
-    const courseId = DeleteCourseBody.parse(body)
-    const deletedCourse = await deleteCourse(courseId)
+    const parsed = await parseBody(req, CourseIdBody)
+    if ('error' in parsed) {
+      return parsed.error
+    }
+    const { courseId } = parsed.data
+    await deleteCourse(courseId)
 
     return NextResponse.json({ ok: true })
   } catch (e) {
-    if ((e as Error).message === 'NEXT_NOT_FOUND') {
-      return NextResponse.json({ error: '404 Not found' }, { status: 400 })
-    }
     if (e instanceof CourseNotFoundError) {
       return NextResponse.json(
         { error: e.message },

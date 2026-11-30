@@ -1,11 +1,15 @@
-version: '3.9'
-
 services:
   db:
     networks:
       - security
 
   s3:
+    networks:
+      - security
+
+  oidc:
+    environment:
+      JSON_CONFIG: '{"interactiveLogin":false,"tokenCallbacks":[{"issuerId":"tkoaly","requestMappings":[{"requestParam":"client_id","match":"*","claims":{"sub":"zap","nickname":"zap","role":"yllapitaja","membership":"jasen"}}]}]}'
     networks:
       - security
 
@@ -25,10 +29,10 @@ services:
       - PORT=${PORT:-9020}
       - PG_CONNECTION_STRING=postgresql://tarpisto:tarpisto@db:5432/tarpisto
       - USER_SERVICE_SERVICE_ID=${USER_SERVICE_SERVICE_ID}
-      - USER_SERVICE_URL=${USER_SERVICE_URL}
+      - USER_SERVICE_URL=http://oidc:8080/tkoaly
       - USER_SERVICE_SECRET=${USER_SERVICE_SECRET}
-      - NEXTAUTH_URL=${NEXTAUTH_URL}
-      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - AUTH_URL=${AUTH_URL}
+      - AUTH_SECRET=${AUTH_SECRET}
       - AWS_REGION=${AWS_REGION}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
@@ -41,13 +45,18 @@ services:
       - security
 
   security:
-    image: ghcr.io/zaproxy/zaproxy:weekly
+    image: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
     volumes:
       - $PWD/zap.yaml:/tmp/zap.yaml:ro
+    environment:
+      - ZAP_AUTH_HEADER=Cookie
+      - ZAP_AUTH_HEADER_VALUE=${ZAP_AUTH_HEADER_VALUE:-}
+      - ZAP_AUTH_HEADER_SITE=tarpisto # hostname only, ZAP matches it without the port
     depends_on:
       tarpisto:
         condition: service_healthy
-    command: zap.sh -addonupdate -addoninstall retire -addoninstall spiderAjax -addoninstall packscanrules -addoninstall ascanrules -addoninstall pscanrulesBeta -addoninstall ascanrulesBeta -addoninstall sqliplugin -cmd -autorun /tmp/zap.yaml
+    command: >
+      sh -c 'tail -F /home/zap/.ZAP_D/zap.log 2>/dev/null & exec zap.sh -loglevel ${ZAP_LOG_LEVEL:-info} -addonupdate -addonuninstall ptk -addoninstall retire -addoninstall spiderAjax -addoninstall packscanrules -addoninstall ascanrules -addoninstall pscanrulesBeta -addoninstall ascanrulesBeta -addoninstall sqliplugin -cmd -autorun /tmp/zap.yaml'
     networks:
       - security
 

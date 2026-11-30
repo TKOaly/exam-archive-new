@@ -1,36 +1,14 @@
-import { encode } from 'next-auth/jwt'
 import { test, expect } from '@playwright/test'
-import config from '@lib/config'
-import { UserMembership, UserRole } from '@lib/types'
+import { setAuthentication } from './utils'
 
 test.describe('frontpage of Tärpistö works', () => {
   test.beforeEach(async ({ page, context }) => {
-    const token = await encode({
-      token: {
-        name: 'dev',
-        role: 'yllapitaja' as UserRole,
-        membership: 'jasen' as UserMembership,
-        rights: { access: true, upload: true, remove: true, rename: true }
-      },
-      secret: config.USER_SERVICE_SECRET
-    })
-
-    await context.addCookies([
-      {
-        name: 'next-auth.session-token',
-        value: token,
-        domain: '127.0.0.1',
-        path: '/',
-        httpOnly: true,
-        sameSite: 'Lax',
-        expires: -1
-      }
-    ])
+    await setAuthentication(context)
 
     await page.goto('/')
   })
 
-  test('header is right', async ({ page, context }) => {
+  test('header is right', async ({ page }) => {
     await page.goto('/')
 
     await expect(page).toHaveTitle(/Tärpistö - TKO-äly ry/)
@@ -48,7 +26,6 @@ test.describe('frontpage of Tärpistö works', () => {
     await page.goto('/')
 
     const menuButton = page.getByRole('button', { name: 'Open menu' })
-
     await expect(menuButton).toBeVisible()
     await menuButton.click()
 
@@ -71,6 +48,14 @@ test.describe('frontpage of Tärpistö works', () => {
     await expect(signOutForm).toHaveAttribute('action', '/auth/signout')
     const signOutButton = signOutForm.getByText('sign out')
     await expect(signOutButton).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(user).not.toBeVisible()
+
+    await menuButton.click()
+    await expect(user).toBeVisible()
+    await page.mouse.click(5, 300)
+    await expect(user).not.toBeVisible()
   })
 
   test('modal can be closed', async ({ page }) => {

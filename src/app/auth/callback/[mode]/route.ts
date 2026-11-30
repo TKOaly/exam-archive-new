@@ -1,15 +1,10 @@
-import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 export const GET = async (
-  req: Request,
-  {
-    params
-  }: {
-    params: { mode: string }
-  }
+  _req: Request,
+  { params }: RouteContext<'/auth/callback/[mode]'>
 ) => {
-  if (params.mode === 'out') {
+  if ((await params).mode === 'out') {
     return new Response(null, {
       status: 302,
       headers: { Location: 'https://tko-aly.fi' }

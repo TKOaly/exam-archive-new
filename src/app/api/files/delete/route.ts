@@ -1,14 +1,9 @@
-import { z } from 'zod'
+import { parseBody } from '@lib/api'
+import { FileIdBody } from '@lib/types'
 
 import { findCourseByFileId, deleteFile } from '@services/archive'
 import { validateRights } from '@services/tkoUserService'
-import { NextRequest, NextResponse } from 'next/server'
-
-const DeleteFileBody = z
-  .object({
-    fileId: z.number()
-  })
-  .transform(fileId => fileId.fileId)
+import { type NextRequest, NextResponse } from 'next/server'
 
 export const POST = async (req: NextRequest) => {
   try {
@@ -22,9 +17,11 @@ export const POST = async (req: NextRequest) => {
       )
     }
 
-    const body = await req.json()
-
-    const fileId = DeleteFileBody.parse(body)
+    const parsed = await parseBody(req, FileIdBody)
+    if ('error' in parsed) {
+      return parsed.error
+    }
+    const { fileId } = parsed.data
 
     const course = await findCourseByFileId(fileId)
     if (!course) {
@@ -42,9 +39,6 @@ export const POST = async (req: NextRequest) => {
 
     return NextResponse.json({ ok: true })
   } catch (e) {
-    if ((e as Error).message === 'NEXT_NOT_FOUND') {
-      return NextResponse.json({ error: '404 Not found' }, { status: 400 })
-    }
     console.error('Error while deleting exam', e)
     return NextResponse.json(
       { error: '500 Internal Server Error' },

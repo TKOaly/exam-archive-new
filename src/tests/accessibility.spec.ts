@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { createHtmlReport } from 'axe-html-reporter'
 import { test } from './fixtures'
-import { CourseListItem, FileListItem } from '../lib/types'
+import type { CourseListItem, FileListItem } from '../lib/types'
 
 test.describe('accessibility tests', () => {
   test.describe.configure({ retries: 0 })
@@ -61,7 +61,7 @@ test.describe('accessibility tests', () => {
       }
     })
 
-    const advancedRes = await request.post('/api/courses/create', {
+    await request.post('/api/courses/create', {
       data: { courseName: `Advanced course in Testing ${testId}` }
     })
   })
@@ -102,7 +102,7 @@ test.describe('accessibility tests', () => {
   }) => {
     await courseList.goto()
     await page
-      .locator(`[data-course-name="Introduction to testing ${testId}"]`)
+      .getByRole('row', { name: `Introduction to testing ${testId}` })
       .waitFor()
 
     const accessibilityScanResults = await new AxeBuilder({ page })
@@ -121,8 +121,7 @@ test.describe('accessibility tests', () => {
   })
 
   test('create course', async ({ page, browserName, isMobile, courseList }, {
-    title,
-    testId
+    title
   }) => {
     await courseList.gotoCourseCreation()
 
@@ -219,9 +218,9 @@ test.describe('accessibility tests', () => {
     courseList
   }, { testId, title }) => {
     await courseList.gotoCourseByName(`Introduction to testing ${testId}`)
-    await page
-      .locator(`[data-course-name="Introduction to testing ${testId}"]`)
-      .waitFor()
+    await page.getByRole('table', { name: 'Exams' }).waitFor()
+    await expect(page.locator('main[aria-busy]')).toHaveCount(0)
+    await expect(page).toHaveTitle(/Tärpistö/)
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .exclude('next-route-announcer')
@@ -243,9 +242,8 @@ test.describe('accessibility tests', () => {
     testId
   }) => {
     await courseList.gotoCourseByName(`Advanced course in Testing ${testId}`)
-    await page
-      .locator(`[data-course-name="Advanced course in Testing ${testId}"]`)
-      .waitFor()
+    await page.getByRole('table', { name: 'Exams' }).waitFor()
+    await expect(page.locator('main[aria-busy]')).toHaveCount(0)
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .exclude('next-route-announcer')
@@ -275,7 +273,7 @@ test.describe('accessibility tests', () => {
     )
     const courseId = (await row.getAttribute('data-course-id')) as string
     await fileList.gotoUpload(
-      parseInt(courseId),
+      parseInt(courseId, 10),
       `Introduction to testing ${testId}`
     )
 
@@ -305,7 +303,7 @@ test.describe('accessibility tests', () => {
     const row = await fileList.getFileItemRowByName(`exam-${testId}.pdf`)
     const fileId = (await row.getAttribute('data-file-id')) as string
     await fileList.gotoFileManagement(
-      parseInt(fileId),
+      parseInt(fileId, 10),
       `existing-${testId}.pdf`
     )
 

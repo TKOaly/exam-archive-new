@@ -6,11 +6,9 @@ readonly ENV="dev"
 source "$repository/scripts/common.sh"
 
 function main() {
+    check_node_version
     required_command npm
     pushd "$repository"
-
-    db_health_check
-    s3_health_check
 
     get_environment_variables
 

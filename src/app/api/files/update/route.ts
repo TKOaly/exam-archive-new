@@ -1,18 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { z } from 'zod'
-import contentDisposition from 'content-disposition'
+import { CopyObjectCommand } from '@aws-sdk/client-s3'
+import { type NextRequest, NextResponse } from 'next/server'
+import { parseBody } from '@lib/api'
+import { create as contentDisposition } from 'content-disposition'
 import { transliterate } from 'transliteration'
 
 import { getFileNameById, updateFile } from '@services/archive'
 import configs from '@lib/config'
+import { FileIdBody, FileName, FileType } from '@lib/types'
 import s3 from '@services/s3'
 import { validateRights } from '@services/tkoUserService'
 
-const UpdateFileBody = z.object({
-  fileId: z.number(),
-  type: z.string().regex(/exam|notes|exercise|other/),
-  name: z.string().min(1)
-})
+const UpdateFileBody = FileIdBody.extend({ type: FileType, name: FileName })
 
 export const POST = async (req: NextRequest) => {
   try {
@@ -26,27 +24,11 @@ export const POST = async (req: NextRequest) => {
       )
     }
 
-    const body = await req.json()
-
-    const { fileId, type, name } = UpdateFileBody.parse(body)
-
-    if (!name) {
-      return NextResponse.json(
-        { error: `Name missing` },
-        {
-          status: 400
-        }
-      )
+    const parsed = await parseBody(req, UpdateFileBody)
+    if ('error' in parsed) {
+      return parsed.error
     }
-
-    if (!type) {
-      return NextResponse.json(
-        { error: `Type missing` },
-        {
-          status: 400
-        }
-      )
-    }
+    const { fileId, type, name } = parsed.data
 
     const oldName = await getFileNameById(fileId)
 
@@ -76,18 +58,20 @@ export const POST = async (req: NextRequest) => {
     // object
     const s3key = updatedFile.filePath
     try {
-      await s3.copyObject({
-        CopySource: `${configs.AWS_S3_BUCKET_ID}/${s3key}`,
-        Bucket: configs.AWS_S3_BUCKET_ID,
-        Key: s3key,
-        ACL: 'private',
-        ContentType: updatedFile.mimeType,
-        ContentDisposition: contentDisposition(updatedFile.fileName, {
-          type: 'inline',
-          fallback: transliterate(updatedFile.fileName)
-        }),
-        MetadataDirective: 'REPLACE'
-      })
+      await s3.send(
+        new CopyObjectCommand({
+          CopySource: `${configs.AWS_S3_BUCKET_ID}/${s3key}`,
+          Bucket: configs.AWS_S3_BUCKET_ID,
+          Key: s3key,
+          ACL: 'private',
+          ContentType: updatedFile.mimeType,
+          ContentDisposition: contentDisposition(updatedFile.fileName, {
+            type: 'inline',
+            fallback: transliterate(updatedFile.fileName)
+          }),
+          MetadataDirective: 'REPLACE'
+        })
+      )
     } catch (e) {
       // s3 failed! revert!
       await updateFile(fileId, type, oldName.fileName)
@@ -96,9 +80,6 @@ export const POST = async (req: NextRequest) => {
     }
     return NextResponse.json({ ok: true })
   } catch (e) {
-    if ((e as Error).message === 'NEXT_NOT_FOUND') {
-      return NextResponse.json({ error: '404 Not found' }, { status: 400 })
-    }
     console.error('Error while renaming file', e)
     return NextResponse.json(
       { error: '500 Internal Server Error' },

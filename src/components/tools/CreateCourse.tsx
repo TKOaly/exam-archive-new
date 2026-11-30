@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
 import { urlForCourse } from '@lib/courses'
@@ -16,18 +17,16 @@ const CreateCourse = async () => {
       throw new Error('Unauthorized')
     }
 
-    const body = CourseName.safeParse(formData.get('courseName'))
-    if (!body.success) {
-      return 'Invalid course name'
-    }
+    const courseName = CourseName.parse(formData.get('courseName'))
 
-    const existingCourse = await findCourseByName(body.data.trim())
+    const existingCourse = await findCourseByName(courseName)
     if (existingCourse) {
-      return `Course ${existingCourse.name} already exists!`
+      return
     }
 
-    const createdCourse = await createCourse({ name: body.data })
+    const createdCourse = await createCourse(courseName)
 
+    revalidatePath('/', 'layout')
     redirect(urlForCourse(createdCourse.id, createdCourse.name))
   }
 
@@ -42,7 +41,7 @@ const CreateCourse = async () => {
       <div className="flex flex-col gap-2">
         <h3
           id="newCourseTitle"
-          className="font-serif text-xl font-bold leading-tight"
+          className="font-serif text-xl leading-tight font-bold"
         >
           Add a new course
         </h3>

@@ -1,15 +1,15 @@
 import { notFound } from 'next/navigation'
+import { parseCourseSlug } from '@lib/courses'
 
-import { parseSlug } from '@lib/courses'
 import { getCourseInfo } from '@services/archive'
 
 import UploadFiles from '@components/tools/UploadFiles'
 import { validateUserRights } from '@services/tkoUserService'
 
-const Page = async ({ params }: { params: { slug: string } }) => {
+const Page = async ({ params }: PageProps<'/courses/[slug]/upload'>) => {
   await validateUserRights('upload')
 
-  const { id } = parseSlug(params.slug)
+  const { id } = parseCourseSlug(await params)
 
   const course = await getCourseInfo(id)
 

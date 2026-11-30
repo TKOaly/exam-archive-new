@@ -1,7 +1,8 @@
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
 import { urlForCourseListing } from '@lib/courses'
-import { CourseName } from '@lib/types'
+import { RenameCourseInfo } from '@lib/types'
 import {
   findCourseByName,
   getCourseInfo,
@@ -25,28 +26,27 @@ const RenameCourse = async ({ currentName, courseId }: RenameCourseProps) => {
       throw new Error('Unauthorized')
     }
 
-    const body = CourseName.safeParse(formData.get('courseName'))
-    if (!body.success) {
-      return 'Invalid course name'
-    }
-
-    const courseId = parseInt(formData.get('courseId') as unknown as string, 10) // TODO: make better type check
+    const { courseId, courseName } = RenameCourseInfo.parse({
+      courseId: formData.get('courseId'),
+      courseName: formData.get('courseName')
+    })
     const course = await getCourseInfo(courseId)
     if (!course) {
-      return 'Course not found'
+      return
     }
 
-    if (body.data === course.name) {
-      return 'No changes needed'
+    if (courseName === course.name) {
+      return
     }
 
-    const existingCourse = await findCourseByName(body.data.trim())
+    const existingCourse = await findCourseByName(courseName)
     if (existingCourse) {
-      return `Course ${existingCourse.name} already exists!`
+      return
     }
 
-    const renamedCourse = await renameCourse(course.id, body.data)
+    await renameCourse(course.id, courseName)
 
+    revalidatePath('/', 'layout')
     redirect(urlForCourseListing())
   }
 
@@ -61,7 +61,7 @@ const RenameCourse = async ({ currentName, courseId }: RenameCourseProps) => {
       <div className="flex flex-col gap-2">
         <h3
           id="renameCourseTitle"
-          className="font-serif text-xl font-bold leading-tight"
+          className="font-serif text-xl leading-tight font-bold"
         >
           Rename course
         </h3>

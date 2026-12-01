@@ -51,7 +51,7 @@ jobs:
           DOCKER_INFO: ${{ steps.meta.outputs.bake-file }}
 
       - name: Push Docker image
-        run: docker push ${{ steps.meta.outputs.tags }}
+        run: docker push --all-tags "${{ secrets.PRIVATE_REGISTRY_URL }}/${{ env.IMAGE_NAME }}"
 
       - name: Trigger deployment
         uses: the-actions-org/workflow-dispatch@3133c5d135c7dbe4be4f9793872b6ef331b53bc7 # v4.0.0

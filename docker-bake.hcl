@@ -9,4 +9,5 @@ target "default" {
   context = "./"
   dockerfile = "Dockerfile"
   target = "${BUILDTARGET}"
+  pull = true
 }

@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
+import { buildCsp } from '@lib/csp'
 
 export function proxy(request: NextRequest) {
   if (process.env.NODE_ENV === 'development') {
@@ -6,7 +7,7 @@ export function proxy(request: NextRequest) {
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
-  const csp = `default-src 'self'; img-src 'self'; media-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-hashes' 'sha256-zlqnbDt84zf1iSefLU/ImC54isoprH/MRiVZGskwexk='; form-action 'self'; frame-ancestors 'none';`
+  const csp = buildCsp(nonce)
 
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('Content-Security-Policy', csp)

@@ -12,7 +12,8 @@
     "db:seed": "knex seed:run",
     "db:seed:small": "SEED_SET=small knex seed:run",
     "lint": "biome check --write",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:unit": "node --test tests/csp.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1175.0",
